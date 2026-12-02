@@ -3,6 +3,7 @@ package com.example.iamservice.auth.controller;
 import com.example.iamservice.auth.dto.LoginRequest;
 import com.example.iamservice.auth.dto.RegisterRequest;
 import com.example.iamservice.auth.service.AuthService;
+import com.example.iamservice.auth.service.LoginSessions;
 import com.example.iamservice.user.model.User;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -15,9 +16,11 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final LoginSessions loginSessions;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, LoginSessions loginSessions) {
         this.authService = authService;
+        this.loginSessions = loginSessions;
     }
 
     @PostMapping("/register")
@@ -50,6 +53,7 @@ public class AuthController {
                         "name", user.getName(),
                         "email", user.getEmail(),
                         "role", user.getRole(),
+                        "accessToken", loginSessions.issue(user.getId()),
                         "message", "Login correcto"
                 )
         );

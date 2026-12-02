@@ -11,6 +11,7 @@
   const state = {
     api: store.get("eco.api", window.ECOMOVIL_API_URL || "http://localhost:8080"),
     user: store.get("eco.user", null),
+    accessToken: null,
     vehicles: [],
     view: "vehicles",
     trackTimer: null,
@@ -28,7 +29,10 @@
     try {
       res = await fetch(url, {
         method: opts.method || "GET",
-        headers: opts.body ? { "Content-Type": "application/json" } : undefined,
+        headers: {
+          ...(opts.body ? { "Content-Type": "application/json" } : {}),
+          ...(opts.accessToken ? { Authorization: `Bearer ${opts.accessToken}` } : {}),
+        },
         body: opts.body ? JSON.stringify(opts.body) : undefined,
       });
     } catch (e) {
@@ -53,7 +57,10 @@
     vehicles: () => api("/api/vehicles"),
     createVehicle: (b) => api("/api/vehicles", { method: "POST", body: b }),
     updateVehicle: (id, b) => api(`/api/vehicles/${id}`, { method: "PUT", body: b }),
-    deleteVehicle: (id) => api(`/api/vehicles/${id}`, { method: "DELETE" }),
+    deleteVehicle: (id) => {
+      if (!state.accessToken) throw new Error("Vuelve a iniciar sesión para eliminar un vehículo.");
+      return api(`/api/vehicles/${id}`, { method: "DELETE", accessToken: state.accessToken });
+    },
     reservations: () => api("/api/reservations"),
     reservationsByUser: (id) => api(`/api/reservations/user/${id}`),
     createReservation: (b) => api("/api/reservations", { method: "POST", body: b }),
@@ -132,7 +139,8 @@
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
     try {
-      const u = await API.login(f);
+      const { accessToken, ...u } = await API.login(f);
+      state.accessToken = accessToken;
       state.user = u; store.set("eco.user", u);
       toast(`Bienvenido, ${u.name}`);
       showApp();
@@ -143,12 +151,14 @@
     const f = Object.fromEntries(new FormData(e.target));
     try {
       const u = await API.register(f);
+      state.accessToken = null;
       state.user = u; store.set("eco.user", u);
       toast("Cuenta creada");
       showApp();
     } catch (err) { toast(err.message, true); }
   });
   $("#logoutBtn").addEventListener("click", () => {
+    state.accessToken = null;
     state.user = null; store.del("eco.user"); stopTimers(); showAuth();
   });
 
